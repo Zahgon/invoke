@@ -107,28 +107,11 @@ class Argument:
 
         .. versionadded:: 1.0
         """
-        return self.attr_name or self.names[0]
+        pass
 
-    @property
-    def nicknames(self) -> Tuple[str, ...]:
-        return self.names[1:]
 
-    @property
-    def takes_value(self) -> bool:
-        if self.kind is bool:
-            return False
-        if self.incrementable:
-            return False
-        return True
 
-    @property
-    def value(self) -> Any:
-        # TODO: should probably be optional instead
-        return self._value if self._value is not None else self.default
 
-    @value.setter
-    def value(self, arg: str) -> None:
-        self.set_value(arg, cast=True)
 
     def set_value(self, value: Any, cast: bool = True) -> None:
         """
@@ -173,6 +156,4 @@ class Argument:
 
         .. versionadded:: 1.3
         """
-        if self.kind is list:
-            return bool(self._value)
-        return self._value is not None
+        pass

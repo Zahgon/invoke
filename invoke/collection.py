@@ -113,15 +113,6 @@ class Collection:
         for name, obj in kwargs.items():
             self._add_object(obj, name)
 
-    def _add_object(self, obj: Any, name: Optional[str] = None) -> None:
-        method: Callable
-        if isinstance(obj, Task):
-            method = self.add_task
-        elif isinstance(obj, (Collection, ModuleType)):
-            method = self.add_collection
-        else:
-            raise TypeError("No idea how to insert {!r}!".format(type(obj)))
-        method(obj, name=name)
 
     def __repr__(self) -> str:
         task_names = list(self.tasks.keys())
@@ -305,23 +296,7 @@ class Collection:
         .. versionchanged:: 1.5
             Added the ``default`` parameter.
         """
-        # Handle module-as-collection
-        if isinstance(coll, ModuleType):
-            coll = Collection.from_module(coll)
-        # Ensure we have a name, or die trying
-        name = name or coll.name
-        if not name:
-            raise ValueError("Non-root collections must have a name!")
-        name = self.transform(name)
-        # Test for conflict
-        if name in self.tasks:
-            err = "Name conflict: this collection has a task named {!r} already"  # noqa
-            raise ValueError(err.format(name))
-        # Insert
-        self.collections[name] = coll
-        if default:
-            self._check_default_collision(name)
-            self.default = name
+        pass
 
     def _check_default_collision(self, name: str) -> None:
         if self.default:
@@ -448,10 +423,6 @@ class Collection:
             )
         return result
 
-    def subtask_name(self, collection_name: str, task_name: str) -> str:
-        return ".".join(
-            [self.transform(collection_name), self.transform(task_name)]
-        )
 
     def transform(self, name: str) -> str:
         """
@@ -524,22 +495,7 @@ class Collection:
 
         .. versionadded:: 1.0
         """
-        ret = {}
-        # Our own tasks get no prefix, just go in as-is: {name: [aliases]}
-        for name, task in self.tasks.items():
-            ret[name] = list(map(self.transform, task.aliases))
-        # Subcollection tasks get both name + aliases prefixed
-        for coll_name, coll in self.collections.items():
-            for task_name, aliases in coll.task_names.items():
-                aliases = list(
-                    map(lambda x: self.subtask_name(coll_name, x), aliases)
-                )
-                # Tack on collection name to alias list if this task is the
-                # collection's default.
-                if coll.default == task_name:
-                    aliases += (coll_name,)
-                ret[self.subtask_name(coll_name, task_name)] = aliases
-        return ret
+        pass
 
     def configuration(self, taskpath: Optional[str] = None) -> Dict[str, Any]:
         """
@@ -587,22 +543,4 @@ class Collection:
 
         .. versionadded:: 1.0
         """
-        return {
-            "name": self.name,
-            "help": helpline(self),
-            "default": self.default,
-            "tasks": [
-                {
-                    "name": self.transform(x.name),
-                    "help": helpline(x),
-                    "aliases": [self.transform(y) for y in x.aliases],
-                }
-                for x in sorted(self.tasks.values(), key=lambda x: x.name)
-            ],
-            "collections": [
-                x.serialized()
-                for x in sorted(
-                    self.collections.values(), key=lambda x: x.name or ""
-                )
-            ],
-        }
+        pass

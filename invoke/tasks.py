@@ -100,9 +100,6 @@ class Task(Generic[T]):
         # Whether to print return value post-execution
         self.autoprint = autoprint
 
-    @property
-    def name(self) -> str:
-        return self._name or self.__name__
 
     def __repr__(self) -> str:
         aliases = ""
@@ -140,9 +137,6 @@ class Task(Generic[T]):
         self.times_called += 1
         return result
 
-    @property
-    def called(self) -> bool:
-        return self.times_called > 0
 
     def argspec(self, body: Callable) -> "Signature":
         """
@@ -174,18 +168,6 @@ class Task(Generic[T]):
             raise TypeError("Tasks must have an initial Context argument!")
         return sig.replace(parameters=params[1:])
 
-    def fill_implicit_positionals(
-        self, positional: Optional[Iterable[str]]
-    ) -> Iterable[str]:
-        # If positionals is None, everything lacking a default
-        # value will be automatically considered positional.
-        if positional is None:
-            positional = [
-                x.name
-                for x in self.argspec(self.body).parameters.values()
-                if x.default is inspect.Signature.empty
-            ]
-        return positional
 
     def arg_opts(
         self, name: str, default: str, taken_names: Set[str]
@@ -352,9 +334,6 @@ def task(*args: Any, **kwargs: Any) -> Callable:
             )
         kwargs["pre"] = args
 
-    def inner(body: Callable) -> Task[T]:
-        _task = klass(body, **kwargs)
-        return _task
 
     # update_wrapper(inner, klass)
     return inner
@@ -448,12 +427,7 @@ class Call:
 
         .. versionadded:: 1.1
         """
-        return dict(
-            task=self.task,
-            called_as=self.called_as,
-            args=deepcopy(self.args),
-            kwargs=deepcopy(self.kwargs),
-        )
+        pass
 
     def clone(
         self,
@@ -482,11 +456,7 @@ class Call:
         .. versionchanged:: 1.1
             Added the ``with_`` kwarg.
         """
-        klass = into if into is not None else self.__class__
-        data = self.clone_data()
-        if with_ is not None:
-            data.update(with_)
-        return klass(**data)
+        pass
 
 
 def call(task: "Task", *args: Any, **kwargs: Any) -> "Call":

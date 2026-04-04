@@ -20,12 +20,6 @@ def to_flag(name: str) -> str:
     return "--" + name
 
 
-def sort_candidate(arg: Argument) -> str:
-    names = arg.names
-    # TODO: is there no "split into two buckets on predicate" builtin?
-    shorts = {x for x in names if len(x.strip("-")) == 1}
-    longs = {x for x in names if x not in shorts}
-    return str(sorted(shorts if shorts else longs)[0])
 
 
 def flag_key(arg: Argument) -> List[Union[int, str]]:
@@ -34,24 +28,7 @@ def flag_key(arg: Argument) -> List[Union[int, str]]:
 
     .. versionadded:: 1.0
     """
-    # Setup
-    ret: List[Union[int, str]] = []
-    x = sort_candidate(arg)
-    # Long-style flags win over short-style ones, so the first item of
-    # comparison is simply whether the flag is a single character long (with
-    # non-length-1 flags coming "first" [lower number])
-    ret.append(1 if len(x) == 1 else 0)
-    # Next item of comparison is simply the strings themselves,
-    # case-insensitive. They will compare alphabetically if compared at this
-    # stage.
-    ret.append(x.lower())
-    # Finally, if the case-insensitive test also matched, compare
-    # case-sensitive, but inverse (with lowercase letters coming first)
-    inversed = ""
-    for char in x:
-        inversed += char.lower() if char.isupper() else char.upper()
-    ret.append(inversed)
-    return ret
+    pass
 
 
 # Named slightly more verbose so Sphinx references can be unambiguous.
@@ -122,41 +99,8 @@ class ParserContext:
 
         .. versionadded:: 1.0
         """
-        # Normalize
-        if len(args) == 1 and isinstance(args[0], Argument):
-            arg = args[0]
-        else:
-            arg = Argument(*args, **kwargs)
-        # Uniqueness constraint: no name collisions
-        for name in arg.names:
-            if name in self.args:
-                msg = "Tried to add an argument named {!r} but one already exists!"  # noqa
-                raise ValueError(msg.format(name))
-        # First name used as "main" name for purposes of aliasing
-        main = arg.names[0]  # NOT arg.name
-        self.args[main] = arg
-        # Note positionals in distinct, ordered list attribute
-        if arg.positional:
-            self.positional_args.append(arg)
-        # Add names & nicknames to flags, args
-        self.flags[to_flag(main)] = arg
-        for name in arg.nicknames:
-            self.args.alias(name, to=main)
-            self.flags.alias(to_flag(name), to=to_flag(main))
-        # Add attr_name to args, but not flags
-        if arg.attr_name:
-            self.args.alias(arg.attr_name, to=main)
-        # Add to inverse_flags if required
-        if arg.kind == bool and arg.default is True:
-            # Invert the 'main' flag name here, which will be a dashed version
-            # of the primary argument name if underscore-to-dash transformation
-            # occurred.
-            inverse_name = to_flag("no-{}".format(main))
-            self.inverse_flags[inverse_name] = to_flag(main)
+        pass
 
-    @property
-    def missing_positional_args(self) -> List[Argument]:
-        return [x for x in self.positional_args if x.value is None]
 
     @property
     def as_kwargs(self) -> Dict[str, Any]:
@@ -168,10 +112,7 @@ class ParserContext:
 
         .. versionadded:: 1.0
         """
-        ret = {}
-        for arg in self.args.values():
-            ret[arg.name] = arg.value
-        return ret
+        pass
 
     def names_for(self, flag: str) -> List[str]:
         # TODO: should probably be a method on Lexicon/AliasDict

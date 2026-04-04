@@ -244,30 +244,6 @@ class ParseMachine(StateMachine):
         # In case StateMachine does anything in __init__
         super().__init__()
 
-    @property
-    def waiting_for_flag_value(self) -> bool:
-        # Do we have a current flag, and does it expect a value (vs being a
-        # bool/toggle)?
-        takes_value = self.flag and self.flag.takes_value
-        if not takes_value:
-            return False
-        # OK, this flag is one that takes values.
-        # Is it a list type (which has only just been switched to)? Then it'll
-        # always accept more values.
-        # TODO: how to handle somebody wanting it to be some other iterable
-        # like tuple or custom class? Or do we just say unsupported?
-        if self.flag.kind is list and not self.flag_got_value:
-            return True
-        # Not a list, okay. Does it already have a value?
-        has_value = self.flag.raw_value is not None
-        # If it doesn't have one, we're waiting for one (which tells the parser
-        # how to proceed and typically to store the next token.)
-        # TODO: in the negative case here, we should do something else instead:
-        # - Except, "hey you screwed up, you already gave that flag!"
-        # - Overwrite, "oh you changed your mind?" - which requires more work
-        # elsewhere too, unfortunately. (Perhaps additional properties on
-        # Argument that can be queried, e.g. "arg.is_iterable"?)
-        return not has_value
 
     def handle(self, token: str) -> None:
         debug("Handling token: {!r}".format(token))
@@ -327,34 +303,8 @@ class ParseMachine(StateMachine):
                 debug("Bottom-of-handle() see_unknown({!r})".format(token))
                 self.see_unknown(token)
 
-    def store_only(self, token: str) -> None:
-        # Start off the unparsed list
-        debug("Storing unknown token {!r}".format(token))
-        self.result.unparsed.append(token)
 
-    def complete_context(self) -> None:
-        debug(
-            "Wrapping up context {!r}".format(
-                self.context.name if self.context else self.context
-            )
-        )
-        # Ensure all of context's positional args have been given.
-        if self.context and self.context.missing_positional_args:
-            err = "'{}' did not receive required positional arguments: {}"
-            names = ", ".join(
-                "'{}'".format(x.name)
-                for x in self.context.missing_positional_args
-            )
-            self.error(err.format(self.context.name, names))
-        if self.context and self.context not in self.result:
-            self.result.append(self.context)
 
-    def switch_to_context(self, name: str) -> None:
-        self.context = copy.deepcopy(self.contexts[name])
-        debug("Moving to context {!r}".format(name))
-        debug("Context args: {!r}".format(self.context.args))
-        debug("Context flags: {!r}".format(self.context.flags))
-        debug("Context inverse_flags: {!r}".format(self.context.inverse_flags))
 
     def complete_flag(self) -> None:
         if self.flag:

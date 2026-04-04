@@ -697,17 +697,7 @@ class Runner:
 
         .. versionadded:: 1.0
         """
-        # NOTE: Typically, reading from any stdout/err (local, remote or
-        # otherwise) can be thought of as "read until you get nothing back".
-        # This is preferable over "wait until an out-of-band signal claims the
-        # process is done running" because sometimes that signal will appear
-        # before we've actually read all the data in the stream (i.e.: a race
-        # condition).
-        while True:
-            data = reader(self.read_chunk_size)
-            if not data:
-                break
-            yield self.decode(data)
+        pass
 
     def write_our_output(self, stream: IO, string: str) -> None:
         """
@@ -726,32 +716,8 @@ class Runner:
 
         .. versionadded:: 1.0
         """
-        stream.write(string)
-        stream.flush()
+        pass
 
-    def _handle_output(
-        self,
-        buffer_: List[str],
-        hide: bool,
-        output: IO,
-        reader: Callable,
-    ) -> None:
-        # TODO: store un-decoded/raw bytes somewhere as well...
-        for data in self.read_proc_output(reader):
-            # Echo to local stdout if necessary
-            # TODO: should we rephrase this as "if you want to hide, give me a
-            # dummy output stream, e.g. something like /dev/null"? Otherwise, a
-            # combo of 'hide=stdout' + 'here is an explicit out_stream' means
-            # out_stream is never written to, and that seems...odd.
-            if not hide:
-                self.write_our_output(stream=output, string=data)
-            # Store in shared buffer so main thread can do things with the
-            # result after execution completes.
-            # NOTE: this is threadsafe insofar as no reading occurs until after
-            # the thread is join()'d.
-            buffer_.append(data)
-            # Run our specific buffer through the autoresponder framework
-            self.respond(buffer_)
 
     def handle_stdout(
         self, buffer_: List[str], hide: bool, output: IO
@@ -772,9 +738,7 @@ class Runner:
 
         .. versionadded:: 1.0
         """
-        self._handle_output(
-            buffer_, hide, output, reader=self.read_proc_stdout
-        )
+        pass
 
     def handle_stderr(
         self, buffer_: List[str], hide: bool, output: IO
@@ -787,9 +751,7 @@ class Runner:
 
         .. versionadded:: 1.0
         """
-        self._handle_output(
-            buffer_, hide, output, reader=self.read_proc_stderr
-        )
+        pass
 
     def read_our_stdin(self, input_: IO) -> Optional[str]:
         """
@@ -807,29 +769,7 @@ class Runner:
 
         .. versionadded:: 1.0
         """
-        # TODO: consider moving the character_buffered contextmanager call in
-        # here? Downside is it would be flipping those switches for every byte
-        # read instead of once per session, which could be costly (?).
-        bytes_ = None
-        if ready_for_reading(input_):
-            try:
-                bytes_ = input_.read(bytes_to_read(input_))
-            except OSError as e:
-                # Assume EBADF in this situation implies running under nohup or
-                # similar, where:
-                # - we cannot reliably detect a bad FD up front
-                # - trying to read it would explode
-                # - user almost surely doesn't care about stdin anyways
-                # and ignore it (but not other OSErrors!)
-                if e.errno != errno.EBADF:
-                    raise
-            # Decode if it appears to be binary-type. (From real terminal
-            # streams, usually yes; from file-like objects, often no.)
-            if bytes_ and isinstance(bytes_, bytes):
-                # TODO: will decoding 1 byte at a time break multibyte
-                # character encodings? How to square interactivity with that?
-                bytes_ = self.decode(bytes_)
-        return bytes_
+        pass
 
     def handle_stdin(
         self,
@@ -860,42 +800,7 @@ class Runner:
 
         .. versionadded:: 1.0
         """
-        # TODO: reinstate lock/whatever thread logic from fab v1 which prevents
-        # reading from stdin while other parts of the code are prompting for
-        # runtime passwords? (search for 'input_enabled')
-        # TODO: fabric#1339 is strongly related to this, if it's not literally
-        # exposing some regression in Fabric 1.x itself.
-        closed_stdin = False
-        with character_buffered(input_):
-            while True:
-                data = self.read_our_stdin(input_)
-                if data:
-                    # Mirror what we just read to process' stdin.
-                    # We encode to ensure bytes, but skip the decode step since
-                    # there's presumably no need (nobody's interacting with
-                    # this data programmatically).
-                    self.write_proc_stdin(data)
-                    # Also echo it back to local stdout (or whatever
-                    # out_stream is set to) when necessary.
-                    if echo is None:
-                        echo = self.should_echo_stdin(input_, output)
-                    if echo:
-                        self.write_our_output(stream=output, string=data)
-                # Empty string/char/byte != None. Can't just use 'else' here.
-                elif data is not None:
-                    # When reading from file-like objects that aren't "real"
-                    # terminal streams, an empty byte signals EOF.
-                    if not self.using_pty and not closed_stdin:
-                        self.close_proc_stdin()
-                        closed_stdin = True
-                # Dual all-done signals: program being executed is done
-                # running, *and* we don't seem to be reading anything out of
-                # stdin. (NOTE: If we only test the former, we may encounter
-                # race conditions re: unread stdin.)
-                if self.program_finished.is_set() and not data:
-                    break
-                # Take a nap so we're not chewing CPU.
-                time.sleep(self.input_sleep)
+        pass
 
     def should_echo_stdin(self, input_: IO, output: IO) -> bool:
         """
@@ -909,7 +814,7 @@ class Runner:
 
         .. versionadded:: 1.0
         """
-        return (not self.using_pty) and isatty(input_)
+        pass
 
     def respond(self, buffer_: List[str]) -> None:
         """
@@ -926,17 +831,7 @@ class Runner:
 
         .. versionadded:: 1.0
         """
-        # Join buffer contents into a single string; without this,
-        # StreamWatcher subclasses can't do things like iteratively scan for
-        # pattern matches.
-        # NOTE: using string.join should be "efficient enough" for now, re:
-        # speed and memory use. Should that become false, consider using
-        # StringIO or cStringIO (tho the latter doesn't do Unicode well?) which
-        # is apparently even more efficient.
-        stream = "".join(buffer_)
-        for watcher in self.watchers:
-            for response in watcher.submit(stream):
-                self.write_proc_stdin(response)
+        pass
 
     def generate_env(
         self, env: Dict[str, Any], replace_env: bool
@@ -985,7 +880,7 @@ class Runner:
 
         .. versionadded:: 1.0
         """
-        return any(x.is_dead for x in self.threads.values())
+        pass
 
     def wait(self) -> None:
         """
@@ -1022,9 +917,7 @@ class Runner:
 
         .. versionadded:: 1.0
         """
-        # NOTE: yes, this is a 1-liner. The point is to make it much harder to
-        # forget to use 'replace' when decoding :)
-        return data.decode(self.encoding, "replace")
+        pass
 
     @property
     def process_is_finished(self) -> bool:
@@ -1199,9 +1092,7 @@ class Runner:
 
         .. versionadded:: 1.3
         """
-        # Timer expiry implies we did time out. (The timer itself will have
-        # killed the subprocess, allowing us to even get to this point.)
-        return bool(self._timer and not self._timer.is_alive())
+        pass
 
 
 class Local(Runner):
@@ -1239,39 +1130,7 @@ class Local(Runner):
                 use_pty = False
         return use_pty
 
-    def read_proc_stdout(self, num_bytes: int) -> Optional[bytes]:
-        # Obtain useful read-some-bytes function
-        if self.using_pty:
-            # Need to handle spurious OSErrors on some Linux platforms.
-            try:
-                data = os.read(self.parent_fd, num_bytes)
-            except OSError as e:
-                # Only eat I/O specific OSErrors so we don't hide others
-                stringified = str(e)
-                io_errors = (
-                    # The typical default
-                    "Input/output error",
-                    # Some less common platforms phrase it this way
-                    "I/O error",
-                )
-                if not any(error in stringified for error in io_errors):
-                    raise
-                # The bad OSErrors happen after all expected output has
-                # appeared, so we return a falsey value, which triggers the
-                # "end of output" logic in code using reader functions.
-                data = None
-        elif self.process and self.process.stdout:
-            data = os.read(self.process.stdout.fileno(), num_bytes)
-        else:
-            data = None
-        return data
 
-    def read_proc_stderr(self, num_bytes: int) -> Optional[bytes]:
-        # NOTE: when using a pty, this will never be called.
-        # TODO: do we ever get those OSErrors on stderr? Feels like we could?
-        if self.process and self.process.stderr:
-            return os.read(self.process.stderr.fileno(), num_bytes)
-        return None
 
     def _write_proc_stdin(self, data: bytes) -> None:
         # NOTE: parent_fd from os.fork() is a read/write pipe attached to our
@@ -1293,17 +1152,6 @@ class Local(Runner):
             if "Broken pipe" not in str(e):
                 raise
 
-    def close_proc_stdin(self) -> None:
-        if self.using_pty:
-            # there is no working scenario to tell the process that stdin
-            # closed when using pty
-            raise SubprocessPipeError("Cannot close stdin when pty=True")
-        elif self.process and self.process.stdin:
-            self.process.stdin.close()
-        else:
-            raise SubprocessPipeError(
-                "Unable to close missing subprocess or stdin!"
-            )
 
     def start(self, command: str, shell: str, env: Dict[str, Any]) -> None:
         if self.using_pty:
@@ -1343,29 +1191,7 @@ class Local(Runner):
                 stdin=PIPE,
             )
 
-    def kill(self) -> None:
-        pid = self.pid if self.using_pty else self.process.pid
-        try:
-            os.kill(pid, signal.SIGKILL)
-        except ProcessLookupError:
-            # In odd situations where our subprocess is already dead, don't
-            # throw this upwards.
-            pass
 
-    @property
-    def process_is_finished(self) -> bool:
-        if self.using_pty:
-            # NOTE:
-            # https://github.com/pexpect/ptyprocess/blob/4058faa05e2940662ab6da1330aa0586c6f9cd9c/ptyprocess/ptyprocess.py#L680-L687
-            # implies that Linux "requires" use of the blocking, non-WNOHANG
-            # version of this call. Our testing doesn't verify this, however,
-            # so...
-            # NOTE: It does appear to be totally blocking on Windows, so our
-            # issue #351 may be totally unsolvable there. Unclear.
-            pid_val, self.status = os.waitpid(self.pid, os.WNOHANG)
-            return pid_val != 0
-        else:
-            return self.process.poll() is not None
 
     def returncode(self) -> Optional[int]:
         if self.using_pty:
@@ -1500,7 +1326,7 @@ class Result:
 
         .. versionadded:: 1.0
         """
-        return self.exited
+        pass
 
     def __bool__(self) -> bool:
         return self.ok
@@ -1538,7 +1364,7 @@ class Result:
 
         .. versionadded:: 1.0
         """
-        return bool(self.exited == 0)
+        pass
 
     @property
     def failed(self) -> bool:
@@ -1550,7 +1376,7 @@ class Result:
 
         .. versionadded:: 1.0
         """
-        return not self.ok
+        pass
 
     def tail(self, stream: str, count: int = 10) -> str:
         """
@@ -1563,10 +1389,7 @@ class Result:
 
         .. versionadded:: 1.3
         """
-        # TODO: preserve alternate line endings? Mehhhh
-        # NOTE: no trailing \n preservation; easier for below display if
-        # normalized
-        return "\n\n" + "\n".join(getattr(self, stream).splitlines()[-count:])
+        pass
 
 
 class Promise(Result):

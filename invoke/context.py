@@ -96,18 +96,8 @@ class Context(DataProxy):
         ``config`` attribute in the same way - e.g. ``c['foo']`` or
         ``c.foo`` returns the same value as ``c.config['foo']``.
         """
-        # Allows Context to expose a .config attribute even though DataProxy
-        # otherwise considers it a config key.
-        return self._config
+        pass
 
-    @config.setter
-    def config(self, value: Config) -> None:
-        # NOTE: mostly used by client libraries needing to tweak a Context's
-        # config at execution time; i.e. a Context subclass that bears its own
-        # unique data may want to be stood up when parameterizing/expanding a
-        # call list at start of a session, with the final config filled in at
-        # runtime.
-        self._set(_config=value)
 
     def run(self, command: str, **kwargs: Any) -> Optional[Result]:
         """
@@ -203,70 +193,9 @@ class Context(DataProxy):
 
         .. versionadded:: 1.0
         """
-        runner = self.config.runners.local(self)
-        return self._sudo(runner, command, **kwargs)
+        pass
 
     # NOTE: this is for runner injection; see NOTE above _run().
-    def _sudo(
-        self, runner: "Runner", command: str, **kwargs: Any
-    ) -> Optional[Result]:
-        prompt = self.config.sudo.prompt
-        password = kwargs.pop("password", self.config.sudo.password)
-        user = kwargs.pop("user", self.config.sudo.user)
-        env = kwargs.get("env", {})
-        # TODO: allow subclassing for 'get the password' so users who REALLY
-        # want lazy runtime prompting can have it easily implemented.
-        # TODO: want to print a "cleaner" echo with just 'sudo <command>'; but
-        # hard to do as-is, obtaining config data from outside a Runner one
-        # holds is currently messy (could fix that), if instead we manually
-        # inspect the config ourselves that duplicates logic. NOTE: once we
-        # figure that out, there is an existing, would-fail-if-not-skipped test
-        # for this behavior in test/context.py.
-        # TODO: once that is done, though: how to handle "full debug" output
-        # exactly (display of actual, real full sudo command w/ -S and -p), in
-        # terms of API/config? Impl is easy, just go back to passing echo
-        # through to 'run'...
-        user_flags = ""
-        if user is not None:
-            user_flags = "-H -u {} ".format(user)
-        env_flags = ""
-        if env:
-            env_flags = "--preserve-env='{}' ".format(",".join(env.keys()))
-        command = self._prefix_commands(command)
-        cmd_str = "sudo -S -p '{}' {}{}{}".format(
-            prompt, env_flags, user_flags, command
-        )
-        watcher = FailingResponder(
-            pattern=re.escape(prompt),
-            response="{}\n".format(password),
-            sentinel="Sorry, try again.\n",
-        )
-        # Ensure we merge any user-specified watchers with our own.
-        # NOTE: If there are config-driven watchers, we pull those up to the
-        # kwarg level; that lets us merge cleanly without needing complex
-        # config-driven "override vs merge" semantics.
-        # TODO: if/when those semantics are implemented, use them instead.
-        # NOTE: config value for watchers defaults to an empty list; and we
-        # want to clone it to avoid actually mutating the config.
-        watchers = kwargs.pop("watchers", list(self.config.run.watchers))
-        watchers.append(watcher)
-        try:
-            return runner.run(cmd_str, watchers=watchers, **kwargs)
-        except Failure as failure:
-            # Transmute failures driven by our FailingResponder, into auth
-            # failures - the command never even ran.
-            # TODO: wants to be a hook here for users that desire "override a
-            # bad config value for sudo.password" manual input
-            # NOTE: as noted in #294 comments, we MAY in future want to update
-            # this so run() is given ability to raise AuthFailure on its own.
-            # For now that has been judged unnecessary complexity.
-            if isinstance(failure.reason, ResponseNotAccepted):
-                # NOTE: not bothering with 'reason' here, it's pointless.
-                error = AuthFailure(result=failure.result, prompt=prompt)
-                raise error
-            # Reraise for any other error so it bubbles up normally.
-            else:
-                raise
 
     # TODO: wonder if it makes sense to move this part of things inside Runner,
     # which would grow a `prefixes` and `cwd` init kwargs or similar. The less
@@ -335,11 +264,7 @@ class Context(DataProxy):
 
         .. versionadded:: 1.0
         """
-        self.command_prefixes.append(command)
-        try:
-            yield
-        finally:
-            self.command_prefixes.pop()
+        pass
 
     @property
     def cwd(self) -> str:
@@ -348,21 +273,7 @@ class Context(DataProxy):
 
         .. versionadded:: 1.0
         """
-        if not self.command_cwds:
-            # TODO: should this be None? Feels cleaner, though there may be
-            # benefits to it being an empty string, such as relying on a no-arg
-            # `cd` typically being shorthand for "go to user's $HOME".
-            return ""
-
-        # get the index for the subset of paths starting with the last / or ~
-        for i, path in reversed(list(enumerate(self.command_cwds))):
-            if path.startswith("~") or path.startswith("/"):
-                break
-
-        # TODO: see if there's a stronger "escape this path" function somewhere
-        # we can reuse. e.g., escaping tildes or slashes in filenames.
-        paths = [path.replace(" ", r"\ ") for path in self.command_cwds[i:]]
-        return str(os.path.join(*paths))
+        pass
 
     @contextmanager
     def cd(self, path: Union[PathLike, str]) -> Generator[None, None, None]:
@@ -411,12 +322,7 @@ class Context(DataProxy):
             (such as the various ``Path`` objects out there), and not just
             string literals.
         """
-        path = str(path)
-        self.command_cwds.append(path)
-        try:
-            yield
-        finally:
-            self.command_cwds.pop()
+        pass
 
 
 class MockContext(Context):
@@ -577,12 +483,6 @@ class MockContext(Context):
         # __init__.
         return self._yield_result("__run", command)
 
-    def sudo(self, command: str, *args: Any, **kwargs: Any) -> Result:
-        # TODO: this completely nukes the top-level behavior of sudo(), which
-        # could be good or bad, depending. Most of the time I think it's good.
-        # No need to supply dummy password config, etc.
-        # TODO: see the TODO from run() re: injecting arg/kwarg values
-        return self._yield_result("__sudo", command)
 
     def set_result_for(
         self, attname: str, command: str, result: Result

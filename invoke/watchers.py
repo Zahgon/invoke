@@ -92,22 +92,8 @@ class Responder(StreamWatcher):
 
         .. versionadded:: 1.0
         """
-        # NOTE: generifies scanning so it can be used to scan for >1 pattern at
-        # once, e.g. in FailingResponder.
-        # Only look at stream contents we haven't seen yet, to avoid dupes.
-        index = getattr(self, index_attr)
-        new = stream[index:]
-        # Search, across lines if necessary
-        matches = re.findall(pattern, new, re.S)
-        # Update seek index if we've matched
-        if matches:
-            setattr(self, index_attr, index + len(new))
-        return matches
+        pass
 
-    def submit(self, stream: str) -> Generator[str, None, None]:
-        # Iterate over findall() response in case >1 match occurred.
-        for _ in self.pattern_matches(stream, self.pattern, "index"):
-            yield self.response
 
 
 class FailingResponder(Responder):
@@ -127,19 +113,3 @@ class FailingResponder(Responder):
         self.failure_index = 0
         self.tried = False
 
-    def submit(self, stream: str) -> Generator[str, None, None]:
-        # Behave like regular Responder initially
-        response = super().submit(stream)
-        # Also check stream for our failure sentinel
-        failed = self.pattern_matches(stream, self.sentinel, "failure_index")
-        # Error out if we seem to have failed after a previous response.
-        if self.tried and failed:
-            err = 'Auto-response to r"{}" failed with {!r}!'.format(
-                self.pattern, self.sentinel
-            )
-            raise ResponseNotAccepted(err)
-        # Once we see that we had a response, take note
-        if response:
-            self.tried = True
-        # Again, behave regularly by default.
-        return response

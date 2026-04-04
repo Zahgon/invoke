@@ -51,103 +51,7 @@ class Program:
 
         .. versionadded:: 1.0
         """
-        # Arguments present always, even when wrapped as a different binary
-        return [
-            Argument(
-                names=("command-timeout", "T"),
-                kind=int,
-                help="Specify a global command execution timeout, in seconds.",
-            ),
-            Argument(
-                names=("complete",),
-                kind=bool,
-                default=False,
-                help="Print tab-completion candidates for given parse remainder.",  # noqa
-            ),
-            Argument(
-                names=("config", "f"),
-                help="Runtime configuration file to use.",
-            ),
-            Argument(
-                names=("debug", "d"),
-                kind=bool,
-                default=False,
-                help="Enable debug output.",
-            ),
-            Argument(
-                names=("dry", "R"),
-                kind=bool,
-                default=False,
-                help="Echo commands instead of running.",
-            ),
-            Argument(
-                names=("echo", "e"),
-                kind=bool,
-                default=False,
-                help="Echo executed commands before running.",
-            ),
-            Argument(
-                names=("help", "h"),
-                optional=True,
-                help="Show core or per-task help and exit.",
-            ),
-            Argument(
-                names=("hide",),
-                help="Set default value of run()'s 'hide' kwarg.",
-            ),
-            Argument(
-                names=("list", "l"),
-                optional=True,
-                help="List available tasks, optionally limited to a namespace.",  # noqa
-            ),
-            Argument(
-                names=("list-depth", "D"),
-                kind=int,
-                default=0,
-                help="When listing tasks, only show the first INT levels.",
-            ),
-            Argument(
-                names=("list-format", "F"),
-                help="Change the display format used when listing tasks. Should be one of: flat (default), nested, json.",  # noqa
-                default="flat",
-            ),
-            Argument(
-                names=("print-completion-script",),
-                kind=str,
-                default="",
-                help="Print the tab-completion script for your preferred shell (bash|zsh|fish).",  # noqa
-            ),
-            Argument(
-                names=("prompt-for-sudo-password",),
-                kind=bool,
-                default=False,
-                help="Prompt user at start of session for the sudo.password config value.",  # noqa
-            ),
-            Argument(
-                names=("pty", "p"),
-                kind=bool,
-                default=False,
-                help="Use a pty when executing shell commands.",
-            ),
-            Argument(
-                names=("version", "V"),
-                kind=bool,
-                default=False,
-                help="Show version and exit.",
-            ),
-            Argument(
-                names=("warn-only", "w"),
-                kind=bool,
-                default=False,
-                help="Warn, instead of failing, when shell commands fail.",
-            ),
-            Argument(
-                names=("write-pyc",),
-                kind=bool,
-                default=False,
-                help="Enable creation of .pyc files.",
-            ),
-        ]
+        pass
 
     def task_args(self) -> List["Argument"]:
         """
@@ -159,24 +63,7 @@ class Program:
 
         .. versionadded:: 1.0
         """
-        # Arguments pertaining specifically to invocation as 'invoke' itself
-        # (or as other arbitrary-task-executing programs, like 'fab')
-        return [
-            Argument(
-                names=("collection", "c"),
-                help="Specify collection name to load.",
-            ),
-            Argument(
-                names=("no-dedupe",),
-                kind=bool,
-                default=False,
-                help="Disable task deduplication.",
-            ),
-            Argument(
-                names=("search-root", "r"),
-                help="Change root directory used for finding task modules.",
-            ),
-        ]
+        pass
 
     argv: List[str]
     # Other class-level global variables a subclass might override sometime
@@ -612,7 +499,7 @@ class Program:
 
         .. versionadded:: 1.0
         """
-        return self._name or self.binary.capitalize()
+        pass
 
     @property
     def called_as(self) -> str:
@@ -624,8 +511,7 @@ class Program:
 
         .. versionadded:: 1.2
         """
-        # XXX: defaults to empty string if 'argv' is '[]' or 'None'
-        return os.path.basename(self.argv[0]) if self.argv else ""
+        pass
 
     @property
     def binary(self) -> str:
@@ -634,7 +520,7 @@ class Program:
 
         .. versionadded:: 1.0
         """
-        return self._binary or self.called_as
+        pass
 
     @property
     def binary_names(self) -> List[str]:
@@ -643,7 +529,7 @@ class Program:
 
         .. versionadded:: 1.2
         """
-        return self._binary_names or [self.called_as]
+        pass
 
     # TODO 3.0: ugh rename this or core_args, they are too confusing
     @property
@@ -653,7 +539,7 @@ class Program:
 
         .. versionadded:: 1.0
         """
-        return self.core[0].args
+        pass
 
     @property
     def initial_context(self) -> ParserContext:
@@ -665,10 +551,7 @@ class Program:
 
         .. versionadded:: 1.0
         """
-        args = self.core_args()
-        if self.namespace is None:
-            args += self.task_args()
-        return ParserContext(args=args)
+        pass
 
     def print_version(self) -> None:
         print("{} {}".format(self.name, self.version or "unknown"))
@@ -814,132 +697,11 @@ class Program:
         # this a bit?
         getattr(self, "list_{}".format(self.list_format))()
 
-    def list_flat(self) -> None:
-        pairs = self._make_pairs(self.scoped_collection)
-        self.display_with_columns(pairs=pairs)
 
-    def list_nested(self) -> None:
-        pairs = self._make_pairs(self.scoped_collection)
-        extra = "'*' denotes collection defaults"
-        self.display_with_columns(pairs=pairs, extra=extra)
 
-    def _make_pairs(
-        self,
-        coll: "Collection",
-        ancestors: Optional[List[str]] = None,
-    ) -> List[Tuple[str, Optional[str]]]:
-        if ancestors is None:
-            ancestors = []
-        pairs = []
-        indent = len(ancestors) * self.indent
-        ancestor_path = ".".join(x for x in ancestors)
-        for name, task in sorted(coll.tasks.items()):
-            is_default = name == coll.default
-            # Start with just the name and just the aliases, no prefixes or
-            # dots.
-            displayname = name
-            aliases = list(map(coll.transform, sorted(task.aliases)))
-            # If displaying a sub-collection (or if we are displaying a given
-            # namespace/root), tack on some dots to make it clear these names
-            # require dotted paths to invoke.
-            if ancestors or self.list_root:
-                displayname = ".{}".format(displayname)
-                aliases = [".{}".format(x) for x in aliases]
-            # Nested? Indent, and add asterisks to default-tasks.
-            if self.list_format == "nested":
-                prefix = indent
-                if is_default:
-                    displayname += "*"
-            # Flat? Prefix names and aliases with ancestor names to get full
-            # dotted path; and give default-tasks their collection name as the
-            # first alias.
-            if self.list_format == "flat":
-                prefix = ancestor_path
-                # Make sure leading dots are present for subcollections if
-                # scoped display
-                if prefix and self.list_root:
-                    prefix = "." + prefix
-                aliases = [prefix + alias for alias in aliases]
-                if is_default and ancestors:
-                    aliases.insert(0, prefix)
-            # Generate full name and help columns and add to pairs.
-            alias_str = " ({})".format(", ".join(aliases)) if aliases else ""
-            full = prefix + displayname + alias_str
-            pairs.append((full, helpline(task)))
-        # Determine whether we're at max-depth or not
-        truncate = self.list_depth and (len(ancestors) + 1) >= self.list_depth
-        for name, subcoll in sorted(coll.collections.items()):
-            displayname = name
-            if ancestors or self.list_root:
-                displayname = ".{}".format(displayname)
-            if truncate:
-                tallies = [
-                    "{} {}".format(len(getattr(subcoll, attr)), attr)
-                    for attr in ("tasks", "collections")
-                    if getattr(subcoll, attr)
-                ]
-                displayname += " [{}]".format(", ".join(tallies))
-            if self.list_format == "nested":
-                pairs.append((indent + displayname, helpline(subcoll)))
-            elif self.list_format == "flat" and truncate:
-                # NOTE: only adding coll-oriented pair if limiting by depth
-                pairs.append((ancestor_path + displayname, helpline(subcoll)))
-            # Recurse, if not already at max depth
-            if not truncate:
-                recursed_pairs = self._make_pairs(
-                    coll=subcoll, ancestors=ancestors + [name]
-                )
-                pairs.extend(recursed_pairs)
-        return pairs
 
-    def list_json(self) -> None:
-        # Sanity: we can't cleanly honor the --list-depth argument without
-        # changing the data schema or otherwise acting strangely; and it also
-        # doesn't make a ton of sense to limit depth when the output is for a
-        # script to handle. So we just refuse, for now. TODO: find better way
-        if self.list_depth:
-            raise Exit(
-                "The --list-depth option is not supported with JSON format!"
-            )  # noqa
-        # TODO: consider using something more formal re: the format this emits,
-        # eg json-schema or whatever. Would simplify the
-        # relatively-concise-but-only-human docs that currently describe this.
-        coll = self.scoped_collection
-        data = coll.serialized()
-        print(json.dumps(data))
 
-    def task_list_opener(self, extra: str = "") -> str:
-        root = self.list_root
-        depth = self.list_depth
-        specifier = " '{}'".format(root) if root else ""
-        tail = ""
-        if depth or extra:
-            depthstr = "depth={}".format(depth) if depth else ""
-            joiner = "; " if (depth and extra) else ""
-            tail = " ({}{}{})".format(depthstr, joiner, extra)
-        text = "Available{} tasks{}".format(specifier, tail)
-        # TODO: do use cases w/ bundled namespace want to display things like
-        # root and depth too? Leaving off for now...
-        if self.namespace is not None:
-            text = "Subcommands"
-        return text
 
-    def display_with_columns(
-        self, pairs: Sequence[Tuple[str, Optional[str]]], extra: str = ""
-    ) -> None:
-        root = self.list_root
-        print("{}:\n".format(self.task_list_opener(extra=extra)))
-        self.print_columns(pairs)
-        # TODO: worth stripping this out for nested? since it's signified with
-        # asterisk there? ugggh
-        default = self.scoped_collection.default
-        if default:
-            specific = ""
-            if root:
-                specific = " '{}'".format(root)
-                default = ".{}".format(default)
-            # TODO: trim/prefix dots
-            print("Default{} task: {}\n".format(specific, default))
 
     def print_columns(
         self, tuples: Sequence[Tuple[str, Optional[str]]]

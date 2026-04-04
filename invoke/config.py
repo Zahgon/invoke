@@ -23,14 +23,6 @@ except ImportError:  # PyPy3
     )
 
 
-def load_source(name: str, path: str) -> Dict[str, Any]:
-    if not os.path.exists(path):
-        return {}
-    loader = SourceFileLoader("mod", path)
-    mod = ModuleType("mod")
-    mod.__spec__ = spec_from_loader("mod", loader)
-    loader.exec_module(mod)
-    return vars(mod)
 
 
 class DataProxy:
@@ -102,11 +94,7 @@ class DataProxy:
 
         .. versionadded:: 1.0
         """
-        obj = cls()
-        obj._set(_config=data)
-        obj._set(_root=root)
-        obj._set(_keypath=keypath)
-        return obj
+        pass
 
     def __getattr__(self, key: str) -> Any:
         # NOTE: due to default Python attribute-lookup semantics, "real"
@@ -167,25 +155,6 @@ class DataProxy:
     def __getitem__(self, key: str) -> Any:
         return self._get(key)
 
-    def _get(self, key: str) -> Any:
-        # Short-circuit if pickling/copying mechanisms are asking if we've got
-        # __setstate__ etc; they'll ask this w/o calling our __init__ first, so
-        # we'd be in a RecursionError-causing catch-22 otherwise.
-        if key in ("__setstate__",):
-            raise AttributeError(key)
-        # At this point we should be able to assume a self._config...
-        value = self._config[key]
-        if isinstance(value, dict):
-            # New object's keypath is simply the key, prepended with our own
-            # keypath if we've got one.
-            keypath = (key,)
-            if hasattr(self, "_keypath"):
-                keypath = self._keypath + keypath
-            # If we have no _root, we must be the root, so it's us. Otherwise,
-            # pass along our handle on the root.
-            root = getattr(self, "_root", self)
-            value = DataProxy.from_data(data=value, root=root, keypath=keypath)
-        return value
 
     def _set(self, *args: Any, **kwargs: Any) -> None:
         """
@@ -210,13 +179,7 @@ class DataProxy:
     def __contains__(self, key: str) -> bool:
         return key in self._config
 
-    @property
-    def _is_leaf(self) -> bool:
-        return hasattr(self, "_root")
 
-    @property
-    def _is_root(self) -> bool:
-        return hasattr(self, "_modify")
 
     def _track_removal_of(self, key: str) -> None:
         # Grab the root object responsible for tracking removals; either the
@@ -252,10 +215,6 @@ class DataProxy:
         else:
             object.__delattr__(self, name)
 
-    def clear(self) -> None:
-        keys = list(self.keys())
-        for key in keys:
-            del self[key]
 
     def pop(self, *args: Any) -> Any:
         # Must test this up front before (possibly) mutating self._config
@@ -274,10 +233,6 @@ class DataProxy:
         # In all cases, return the popped value.
         return ret
 
-    def popitem(self) -> Any:
-        ret = self._config.popitem()
-        self._track_removal_of(ret[0])
-        return ret
 
     def setdefault(self, *args: Any) -> Any:
         # Must test up front whether the key existed beforehand
@@ -440,74 +395,7 @@ class Config(DataProxy):
 
         .. versionadded:: 1.0
         """
-        # On Windows, which won't have /bin/bash, check for a set COMSPEC env
-        # var (https://en.wikipedia.org/wiki/COMSPEC) or fallback to an
-        # unqualified cmd.exe otherwise.
-        if WINDOWS:
-            shell = os.environ.get("COMSPEC", "cmd.exe")
-        # Else, assume Unix, most distros of which have /bin/bash available.
-        # TODO: consider an automatic fallback to /bin/sh for systems lacking
-        # /bin/bash; however users may configure run.shell quite easily, so...
-        else:
-            shell = "bash"
-
-        return {
-            # TODO: we document 'debug' but it's not truly implemented outside
-            # of env var and CLI flag. If we honor it, we have to go around and
-            # figure out at what points we might want to call
-            # `util.enable_logging`:
-            # - just using it as a fallback default for arg parsing isn't much
-            # use, as at that point the config holds nothing but defaults & CLI
-            # flag values
-            # - doing it at file load time might be somewhat useful, though
-            # where this happens may be subject to change soon
-            # - doing it at env var load time seems a bit silly given the
-            # existing support for at-startup testing for INVOKE_DEBUG
-            # 'debug': False,
-            # TODO: I feel like we want these to be more consistent re: default
-            # values stored here vs 'stored' as logic where they are
-            # referenced, there are probably some bits that are all "if None ->
-            # default" that could go here. Alternately, make _more_ of these
-            # default to None?
-            "run": {
-                "asynchronous": False,
-                "disown": False,
-                "dry": False,
-                "echo": False,
-                "echo_stdin": None,
-                "encoding": None,
-                "env": {},
-                "err_stream": None,
-                "fallback": True,
-                "hide": None,
-                "in_stream": None,
-                "out_stream": None,
-                "echo_format": "\033[1;37m{command}\033[0m",
-                "pty": False,
-                "replace_env": False,
-                "shell": shell,
-                "warn": False,
-                "watchers": [],
-            },
-            # This doesn't live inside the 'run' tree; otherwise it'd make it
-            # somewhat harder to extend/override in Fabric 2 which has a split
-            # local/remote runner situation.
-            "runners": {"local": Local},
-            "sudo": {
-                "password": None,
-                "prompt": "[sudo] password: ",
-                "user": None,
-            },
-            "tasks": {
-                "auto_dash_names": True,
-                "collection_name": "tasks",
-                "dedupe": True,
-                "executor_class": None,
-                "ignore_unknown_help": False,
-                "search_root": None,
-            },
-            "timeouts": {"command": None},
-        }
+        pass
 
     def __init__(
         self,
@@ -654,10 +542,6 @@ class Config(DataProxy):
         # a subroutine does so.
         self.merge()
 
-    def load_base_conf_files(self) -> None:
-        # Just a refactor of something done in unlazy init or in clone()
-        self.load_system(merge=False)
-        self.load_user(merge=False)
 
     def load_defaults(self, data: Dict[str, Any], merge: bool = True) -> None:
         """
@@ -673,9 +557,7 @@ class Config(DataProxy):
 
         .. versionadded:: 1.0
         """
-        self._set(_defaults=data)
-        if merge:
-            self.merge()
+        pass
 
     def load_overrides(self, data: Dict[str, Any], merge: bool = True) -> None:
         """
@@ -710,7 +592,7 @@ class Config(DataProxy):
 
         .. versionadded:: 1.0
         """
-        self._load_file(prefix="system", merge=merge)
+        pass
 
     def load_user(self, merge: bool = True) -> None:
         """
@@ -727,7 +609,7 @@ class Config(DataProxy):
 
         .. versionadded:: 1.0
         """
-        self._load_file(prefix="user", merge=merge)
+        pass
 
     def load_project(self, merge: bool = True) -> None:
         """
@@ -910,33 +792,10 @@ class Config(DataProxy):
         elif merge:
             self.merge()
 
-    def _load_yaml(self, path: PathLike) -> Any:
-        with open(path) as fd:
-            return yaml.safe_load(fd)
 
     _load_yml = _load_yaml
 
-    def _load_json(self, path: PathLike) -> Any:
-        with open(path) as fd:
-            return json.load(fd)
 
-    def _load_py(self, path: str) -> Dict[str, Any]:
-        data = {}
-        for key, value in (load_source("mod", path)).items():
-            # Strip special members, as these are always going to be builtins
-            # and other special things a user will not want in their config.
-            if key.startswith("__"):
-                continue
-            # Raise exceptions on module values; they are unpicklable.
-            # TODO: suck it up and reimplement copy() without pickling? Then
-            # again, a user trying to stuff a module into their config is
-            # probably doing something better done in runtime/library level
-            # code and not in a "config file"...right?
-            if isinstance(value, types.ModuleType):
-                err = "'{}' is a module, which can't be used as a config value. (Are you perhaps giving a tasks file instead of a config file by mistake?)"  # noqa
-                raise UnpicklableConfigMember(err.format(key))
-            data[key] = value
-        return data
 
     def merge(self) -> None:
         """
@@ -1016,59 +875,7 @@ class Config(DataProxy):
 
         .. versionadded:: 1.0
         """
-        # Construct new object
-        klass = self.__class__ if into is None else into
-        # Also allow arbitrary constructor kwargs, for subclasses where passing
-        # (some) data in at init time is desired (vs post-init copying)
-        # TODO: probably want to pivot the whole class this way eventually...?
-        # No longer recall exactly why we went with the 'fresh init + attribute
-        # setting' approach originally...tho there's clearly some impedance
-        # mismatch going on between "I want stuff to happen in my config's
-        # instantiation" and "I want cloning to not trigger certain things like
-        # external data source loading".
-        # NOTE: this will include lazy=True, see end of method
-        new = klass(**self._clone_init_kwargs(into=into))
-        # Copy/merge/etc all 'private' data sources and attributes
-        for name in """
-            collection
-            system_prefix
-            system_path
-            system_found
-            system
-            user_prefix
-            user_path
-            user_found
-            user
-            project_prefix
-            project_path
-            project_found
-            project
-            env_prefix
-            env
-            runtime_path
-            runtime_found
-            runtime
-            overrides
-            modifications
-        """.split():
-            name = "_{}".format(name)
-            my_data = getattr(self, name)
-            # Non-dict data gets carried over straight (via a copy())
-            # NOTE: presumably someone could really screw up and change these
-            # values' types, but at that point it's on them...
-            if not isinstance(my_data, dict):
-                new._set(name, copy.copy(my_data))
-            # Dict data gets merged (which also involves a copy.copy
-            # eventually)
-            else:
-                merge_dicts(getattr(new, name), my_data)
-        # Do what __init__ would've done if not lazy, i.e. load user/system
-        # conf files.
-        new.load_base_conf_files()
-        # Finally, merge() for reals (_load_base_conf_files doesn't do so
-        # internally, so that data wouldn't otherwise show up.)
-        new.merge()
-        return new
+        pass
 
     def _clone_init_kwargs(
         self, into: Optional[Type["Config"]] = None
@@ -1084,20 +891,7 @@ class Config(DataProxy):
 
         :returns: A `dict`.
         """
-        # NOTE: must pass in defaults fresh or otherwise global_defaults() gets
-        # used instead. Except when 'into' is in play, in which case we truly
-        # want the union of the two.
-        new_defaults = copy_dict(self._defaults)
-        if into is not None:
-            merge_dicts(new_defaults, into.global_defaults())
-        # The kwargs.
-        return dict(
-            defaults=new_defaults,
-            # TODO: consider making this 'hardcoded' on the calling end (ie
-            # inside clone()) to make sure nobody accidentally nukes it via
-            # subclassing?
-            lazy=True,
-        )
+        pass
 
     def _modify(self, keypath: Tuple[str, ...], key: str, value: str) -> None:
         """

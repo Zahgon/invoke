@@ -69,19 +69,7 @@ class Failure(Exception):
 
         .. versionadded:: 1.3
         """
-        already_printed = " already printed"
-        if "stdout" not in self.result.hide:
-            stdout = already_printed
-        else:
-            stdout = self.result.tail("stdout")
-        if self.result.pty:
-            stderr = " n/a (PTYs have no stderr)"
-        else:
-            if "stderr" not in self.result.hide:
-                stderr = already_printed
-            else:
-                stderr = self.result.tail("stderr")
-        return stdout, stderr
+        pass
 
     def __repr__(self) -> str:
         return self._repr()
@@ -90,17 +78,7 @@ class Failure(Exception):
         """
         Return ``__repr__``-like value from inner result + any kwargs.
         """
-        # TODO: expand?
-        # TODO: truncate command?
-        template = "<{}: cmd={!r}{}>"
-        rest = ""
-        if kwargs:
-            rest = " " + " ".join(
-                "{}={}".format(key, value) for key, value in kwargs.items()
-            )
-        return template.format(
-            self.__class__.__name__, self.result.command, rest
-        )
+        pass
 
 
 class UnexpectedExit(Failure):
@@ -135,9 +113,6 @@ Stderr:{}
 """
         return template.format(command, exited, stdout, stderr)
 
-    def _repr(self, **kwargs: Any) -> str:
-        kwargs.setdefault("exited", self.result.exited)
-        return super()._repr(**kwargs)
 
 
 class CommandTimedOut(Failure):
@@ -231,11 +206,6 @@ class Exit(Exception):
         self.message = message
         self._code = code
 
-    @property
-    def code(self) -> int:
-        if self._code is not None:
-            return self._code
-        return 1 if self.message else 0
 
 
 class PlatformError(Exception):
@@ -308,19 +278,7 @@ def _printable_kwargs(kwargs: Any) -> Dict[str, Any]:
     Extra care is taken with ``args`` members which are very long iterables -
     those need truncating to be useful.
     """
-    printable = {}
-    for key, value in kwargs.items():
-        item = value
-        if key == "args":
-            item = []
-            for arg in value:
-                new_arg = arg
-                if hasattr(arg, "__len__") and len(arg) > 10:
-                    msg = "<... remainder truncated during error display ...>"
-                    new_arg = arg[:10] + [msg]
-                item.append(new_arg)
-        printable[key] = item
-    return printable
+    pass
 
 
 class ThreadException(Exception):

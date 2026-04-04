@@ -69,4 +69,4 @@ def sudo(command: str, **kwargs: Any) -> Optional[Result]:
 
     .. versionadded:: 1.4
     """
-    return Context().sudo(command, **kwargs)
+    pass

@@ -48,26 +48,10 @@ def task_name_sort_key(name: str) -> Tuple[List[str], str]:
 
     .. versionadded:: 1.0
     """
-    parts = name.split(".")
-    return (
-        # First group/sort by non-leaf path components. This keeps everything
-        # grouped in its hierarchy, and incidentally puts top-level tasks
-        # (whose non-leaf path set is the empty list) first, where we want them
-        parts[:-1],
-        # Then we sort lexicographically by the actual task name
-        parts[-1],
-    )
+    pass
 
 
 # TODO: Make part of public API sometime
-@contextmanager
-def cd(where: str) -> Generator[None, None, None]:
-    cwd = os.getcwd()
-    os.chdir(where)
-    try:
-        yield
-    finally:
-        os.chdir(cwd)
 
 
 def has_fileno(stream: IO) -> bool:
@@ -116,15 +100,7 @@ def isatty(stream: IO) -> Union[bool, Any]:
 
     .. versionadded:: 1.0
     """
-    # If there *is* an .isatty, ask it.
-    if hasattr(stream, "isatty") and callable(stream.isatty):
-        return stream.isatty()
-    # If there wasn't, see if it has a fileno, and if so, ask os.isatty
-    elif has_fileno(stream):
-        return os.isatty(stream.fileno())
-    # If we got here, none of the above worked, so it's reasonable to assume
-    # the darn thing isn't a real TTY.
-    return False
+    pass
 
 
 def helpline(obj: object) -> Optional[str]:
@@ -133,14 +109,7 @@ def helpline(obj: object) -> Optional[str]:
 
     .. versionadded:: 1.0
     """
-    docstring = obj.__doc__
-    if (
-        not docstring
-        or not docstring.strip()
-        or docstring == type(obj).__doc__
-    ):
-        return None
-    return docstring.lstrip().splitlines()[0]
+    pass
 
 
 class ExceptionHandlingThread(threading.Thread):
@@ -246,10 +215,7 @@ class ExceptionHandlingThread(threading.Thread):
 
         .. versionadded:: 1.0
         """
-        # NOTE: it seems highly unlikely that a thread could still be
-        # is_alive() but also have encountered an exception. But hey. Why not
-        # be thorough?
-        return (not self.is_alive()) and self.exc_info is not None
+        pass
 
     def __repr__(self) -> str:
         # TODO: beef this up more

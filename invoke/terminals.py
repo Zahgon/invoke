@@ -147,31 +147,9 @@ def stdin_is_foregrounded_tty(stream: IO) -> bool:
 
     .. versionadded:: 1.0
     """
-    if not has_fileno(stream):
-        return False
-    return os.getpgrp() == os.tcgetpgrp(stream.fileno())
+    pass
 
 
-def cbreak_already_set(stream: IO) -> bool:
-    # Explicitly not docstringed to remain private, for now. Eh.
-    # Checks whether tty.setcbreak appears to have already been run against
-    # ``stream`` (or if it would otherwise just not do anything).
-    # Used to effect idempotency for character-buffering a stream, which also
-    # lets us avoid multiple capture-then-restore cycles.
-    attrs = termios.tcgetattr(stream)
-    lflags, cc = attrs[3], attrs[6]
-    echo = bool(lflags & termios.ECHO)
-    icanon = bool(lflags & termios.ICANON)
-    # setcbreak sets ECHO and ICANON to 0/off, CC[VMIN] to 1-ish, and CC[VTIME]
-    # to 0-ish. If any of that is not true we can reasonably assume it has not
-    # yet been executed against this stream.
-    sentinels = (
-        not echo,
-        not icanon,
-        cc[termios.VMIN] in [1, b"\x01"],
-        cc[termios.VTIME] in [0, b"\x00"],
-    )
-    return all(sentinels)
 
 
 @contextmanager
@@ -185,20 +163,7 @@ def character_buffered(
 
     .. versionadded:: 1.0
     """
-    if (
-        WINDOWS
-        or not isatty(stream)
-        or not stdin_is_foregrounded_tty(stream)
-        or cbreak_already_set(stream)
-    ):
-        yield
-    else:
-        old_settings = termios.tcgetattr(stream)
-        tty.setcbreak(stream)
-        try:
-            yield
-        finally:
-            termios.tcsetattr(stream, termios.TCSADRAIN, old_settings)
+    pass
 
 
 def ready_for_reading(input_: IO) -> bool:
@@ -211,17 +176,7 @@ def ready_for_reading(input_: IO) -> bool:
 
     .. versionadded:: 1.0
     """
-    # A "real" terminal stdin needs select/kbhit to tell us when it's ready for
-    # a nonblocking read().
-    # Otherwise, assume a "safer" file-like object that can be read from in a
-    # nonblocking fashion (e.g. a StringIO or regular file).
-    if not has_fileno(input_):
-        return True
-    if sys.platform == "win32":
-        return msvcrt.kbhit()
-    else:
-        reads, _, _ = select.select([input_], [], [], 0.0)
-        return bool(reads and reads[0] is input_)
+    pass
 
 
 def bytes_to_read(input_: IO) -> int:
@@ -239,10 +194,4 @@ def bytes_to_read(input_: IO) -> int:
 
     .. versionadded:: 1.0
     """
-    # NOTE: we have to check both possibilities here; situations exist where
-    # it's not a tty but has a fileno, or vice versa; neither is typically
-    # going to work re: ioctl().
-    if not WINDOWS and isatty(input_) and has_fileno(input_):
-        fionread = fcntl.ioctl(input_, termios.FIONREAD, b"  ")
-        return int(struct.unpack("h", fionread)[0])
-    return 1
+    pass
